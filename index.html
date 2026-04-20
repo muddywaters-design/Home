@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>מחסן ביתי</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/quagga/0.12.1/quagga.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700;900&family=Space+Mono:wght@400;700&display=swap');
+  :root {
+    --bg:#0f0f11;--surface:#18181c;--surface2:#222228;--border:#2e2e38;
+    --accent:#f5c842;--accent2:#e8813a;--text:#f0ede8;--muted:#7a7a8a;
+    --danger:#e05555;--ok:#4caf7d;--warn:#f5a623;
+    --food:#e8813a;--clean:#4a9eda;--hygiene:#a855f7;--other:#6b7280;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Heebo',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;direction:rtl}
+  header{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 16px;position:sticky;top:0;z-index:100}
+  .header-inner{display:flex;align-items:center;justify-content:space-between;max-width:800px;margin:0 auto}
+  .logo{display:flex;align-items:center;gap:10px}
+  .logo-icon{width:36px;height:36px;background:var(--accent);border-radius:8px;display:grid;place-items:center;font-size:18px}
+  .logo h1{font-size:18px;font-weight:700}
+  .logo span{font-family:'Space Mono',monospace;font-size:10px;color:var(--accent);display:block}
+  .stats{display:flex;gap:16px}
+  .stat{text-align:center}
+  .stat-num{font-family:'Space Mono',monospace;font-size:18px;font-weight:700;color:var(--accent);line-height:1}
+  .stat-label{font-size:10px;color:var(--muted);margin-top:2px}
+  .container{max-width:800px;margin:0 auto;padding:16px 16px 100px}
+  .scan-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:16px;position:relative;overflow:hidden}
+  .scan-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+  .scan-title{font-size:16px;font-weight:700;margin-bottom:4px}
+  .scan-sub{font-size:12px;color:var(--muted);margin-bottom:16px}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:6px;padding:11px 18px;border-radius:10px;border:none;font-family:'Heebo',sans-serif;font-size:14px;font-weight:700;cursor:pointer;transition:all .15s}
+  .btn-primary{background:var(--accent);color:#0f0f11}
+  .btn-primary:hover{background:#ffd54f}
+  .btn-secondary{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+  .btn-secondary:hover{border-color:var(--accent);color:var(--accent)}
+  .btn-danger{background:transparent;color:var(--danger);border:1px solid var(--danger)}
+  #camera-wrap{display:none;margin-top:16px}
+  #camera-wrap.active{display:block}
+  #interactive{width:100%;max-width:420px;height:250px;margin:0 auto;position:relative;border-radius:12px;overflow:hidden;border:2px solid var(--accent);background:#000}
+  #interactive video{width:100%;height:100%;object-fit:cover}
+  #interactive canvas{display:none}
+  .scan-overlay{position:absolute;inset:0;pointer-events:none;display:flex;align-items:center;justify-content:center}
+  .scan-frame{width:220px;height:110px;border:2px solid var(--accent);border-radius:8px;position:relative;box-shadow:0 0 0 9999px rgba(0,0,0,.45)}
+  .scan-line{position:absolute;top:0;left:0;right:0;height:2px;background:var(--accent);animation:scanLine 2s ease-in-out infinite}
+  @keyframes scanLine{0%{top:0}50%{top:calc(100% - 2px)}100%{top:0}}
+  #stop-btn{display:block;margin:10px auto 0}
+  .status{display:none;margin-top:12px;padding:10px 14px;border-radius:10px;font-size:13px;font-weight:600;align-items:center;gap:8px}
+  .status.show{display:flex}
+  .status.loading{background:var(--surface2);color:var(--muted);border:1px solid var(--border)}
+  .status.success{background:rgba(76,175,125,.1);color:var(--ok);border:1px solid var(--ok)}
+  .status.warn{background:rgba(245,166,35,.1);color:var(--warn);border:1px solid var(--warn)}
+  .status.error{background:rgba(224,85,85,.1);color:var(--danger);border:1px solid var(--danger)}
+  .spinner{width:14px;height:14px;border:2px solid var(--muted);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite;flex-shrink:0}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .preview{display:none;margin-top:14px;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:16px}
+  .preview.show{display:block}
+  .preview-hint{font-size:12px;color:var(--muted);margin-bottom:12px}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+  .form-full{grid-column:1/-1}
+  .field label{display:block;font-size:11px;color:var(--muted);margin-bottom:5px;font-weight:600}
+  .field input,.field select{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:9px 12px;border-radius:8px;font-family:'Heebo',sans-serif;font-size:13px;direction:rtl;outline:none}
+  .field input:focus,.field select:focus{border-color:var(--accent)}
+  .manual{display:none;margin-top:14px}
+  .manual.show{display:block}
+  .filters{display:flex;gap:8px;overflow-x:auto;margin-bottom:14px;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+  .filters::-webkit-scrollbar{display:none}
+  .filter-btn{padding:6px 14px;border-radius:20px;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-family:'Heebo',sans-serif;font-size:13px;cursor:pointer;white-space:nowrap;flex-shrink:0;transition:all .15s}
+  .filter-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(245,200,66,.08)}
+  .search-box{width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:9px 14px;border-radius:20px;font-family:'Heebo',sans-serif;font-size:13px;direction:rtl;outline:none;margin-bottom:14px}
+  .search-box:focus{border-color:var(--accent)}
+  .alert{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:10px;background:rgba(224,85,85,.08);border:1px solid rgba(224,85,85,.2);font-size:13px;margin-bottom:10px}
+  .alert strong{color:var(--danger)}
+  .cat-section{margin-bottom:20px}
+  .cat-header{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:10px 10px 0 0;border:1px solid var(--border);border-bottom:none}
+  .cat-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+  .cat-name{font-size:14px;font-weight:700;flex:1}
+  .cat-count{font-family:'Space Mono',monospace;font-size:11px;color:var(--muted)}
+  table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--border);border-radius:0 0 10px 10px;overflow:hidden}
+  th{background:var(--surface2);text-align:right;padding:9px 12px;font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.3px;border-bottom:1px solid var(--border)}
+  td{padding:10px 12px;border-bottom:1px solid rgba(46,46,56,.5);font-size:13px;vertical-align:middle}
+  tr:last-child td{border-bottom:none}
+  tr:hover td{background:rgba(245,200,66,.02)}
+  .prod-name{font-weight:600;font-size:13px}
+  .prod-brand{font-size:11px;color:var(--muted);margin-top:2px}
+  .qty-ctrl{display:flex;align-items:center;gap:6px}
+  .qty-btn{width:26px;height:26px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:15px;cursor:pointer;display:grid;place-items:center;transition:all .12s;line-height:1}
+  .qty-btn:hover{border-color:var(--accent);color:var(--accent)}
+  .qty-num{font-family:'Space Mono',monospace;font-size:14px;font-weight:700;min-width:22px;text-align:center}
+  .exp{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700;font-family:'Space Mono',monospace;white-space:nowrap}
+  .exp-ok{background:rgba(76,175,125,.12);color:var(--ok)}
+  .exp-warn{background:rgba(245,166,35,.12);color:var(--warn)}
+  .exp-danger{background:rgba(224,85,85,.12);color:var(--danger)}
+  .exp-none{color:var(--muted);font-size:12px}
+  .del-btn{background:transparent;border:none;color:var(--muted);cursor:pointer;font-size:15px;padding:4px;transition:color .12s}
+  .del-btn:hover{color:var(--danger)}
+  .empty{text-align:center;padding:48px 16px;color:var(--muted)}
+  .empty-icon{font-size:48px;margin-bottom:12px}
+  .empty-title{font-size:16px;font-weight:700;color:var(--text);margin-bottom:6px}
+  #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--surface);border:1px solid var(--border);color:var(--text);padding:10px 20px;border-radius:40px;font-size:13px;font-weight:600;z-index:200;transition:transform .3s;white-space:nowrap;box-shadow:0 4px 20px rgba(0,0,0,.4)}
+  #toast.show{transform:translateX(-50%) translateY(0)}
+  @media(max-width:500px){.form-grid{grid-template-columns:1fr}.form-full{grid-column:auto}th:nth-child(3),td:nth-child(3){display:none}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="logo">
+      <div class="logo-icon">📦</div>
+      <div>
+        <h1>מחסן ביתי</h1>
+        <span>HOME INVENTORY</span>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="stat-num" id="s-items">0</div><div class="stat-label">פריטים</div></div>
+      <div class="stat"><div class="stat-num" id="s-qty">0</div><div class="stat-label">יחידות</div></div>
+      <div class="stat"><div class="stat-num" id="s-exp" style="color:var(--warn)">0</div><div class="stat-label">פג תוקף</div></div>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- SCAN CARD -->
+  <div class="scan-card">
+    <div class="scan-title">🔍 הוספת מוצר</div>
+    <div class="scan-sub">סרוק ברקוד או הוסף ידנית</div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="startCam()">📷 סרוק ברקוד</button>
+      <button class="btn btn-secondary" onclick="toggleManual()">✏️ הוסף ידנית</button>
+      <button class="btn btn-secondary" onclick="exportCSV()">📤 ייצוא</button>
+    </div>
+
+    <!-- CAMERA -->
+    <div id="camera-wrap">
+      <div id="interactive">
+        <div class="scan-overlay"><div class="scan-frame"><div class="scan-line"></div></div></div>
+      </div>
+      <button class="btn btn-danger" id="stop-btn" onclick="stopCam()">⛔ עצור</button>
+    </div>
+
+    <!-- STATUS -->
+    <div class="status" id="status">
+      <div class="spinner" id="spinner"></div>
+      <span id="status-txt"></span>
+    </div>
+
+    <!-- PREVIEW -->
+    <div class="preview" id="preview">
+      <div class="preview-hint">✅ ערוך לפי הצורך ולחץ הוסף:</div>
+      <div class="form-grid">
+        <div class="field form-full"><label>שם מוצר</label><input id="p-name" type="text" placeholder="שם המוצר"></div>
+        <div class="field"><label>מותג</label><input id="p-brand" type="text" placeholder="יצרן"></div>
+        <div class="field"><label>קטגוריה</label>
+          <select id="p-cat">
+            <option value="food">🟠 מזון</option>
+            <option value="clean">🔵 ניקיון</option>
+            <option value="hygiene">🟣 טיפוח</option>
+            <option value="other">⚫ אחר</option>
+          </select>
+        </div>
+        <div class="field"><label>כמות</label><input id="p-qty" type="number" value="1" min="1"></div>
+        <div class="field"><label>תאריך תפוגה</label><input id="p-exp" type="date"></div>
+        <div class="field"><label>ברקוד</label><input id="p-bar" type="text" placeholder="ברקוד"></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="addProduct()">➕ הוסף למלאי</button>
+        <button class="btn btn-secondary" onclick="cancelPreview()">ביטול</button>
+      </div>
+    </div>
+
+    <!-- MANUAL -->
+    <div class="manual" id="manual">
+      <div class="form-grid" style="margin-top:14px">
+        <div class="field form-full"><label>שם מוצר *</label><input id="m-name" type="text" placeholder="למשל: חלב תנובה 3%"></div>
+        <div class="field"><label>מותג</label><input id="m-brand" type="text" placeholder="יצרן"></div>
+        <div class="field"><label>קטגוריה</label>
+          <select id="m-cat">
+            <option value="food">🟠 מזון</option>
+            <option value="clean">🔵 ניקיון</option>
+            <option value="hygiene">🟣 טיפוח</option>
+            <option value="other">⚫ אחר</option>
+          </select>
+        </div>
+        <div class="field"><label>כמות</label><input id="m-qty" type="number" value="1" min="1"></div>
+        <div class="field"><label>תאריך תפוגה</label><input id="m-exp" type="date"></div>
+      </div>
+      <div class="btn-row" style="margin-top:4px">
+        <button class="btn btn-primary" onclick="addManual()">➕ הוסף</button>
+        <button class="btn btn-secondary" onclick="toggleManual()">ביטול</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ALERTS -->
+  <div id="alerts"></div>
+
+  <!-- SEARCH + FILTERS -->
+  <input class="search-box" type="text" placeholder="🔎 חיפוש..." oninput="render()" id="search">
+  <div class="filters">
+    <button class="filter-btn active" onclick="setFilter('all',this)">הכל</button>
+    <button class="filter-btn" onclick="setFilter('food',this)">🟠 מזון</button>
+    <button class="filter-btn" onclick="setFilter('clean',this)">🔵 ניקיון</button>
+    <button class="filter-btn" onclick="setFilter('hygiene',this)">🟣 טיפוח</button>
+    <button class="filter-btn" onclick="setFilter('other',this)">⚫ אחר</button>
+  </div>
+
+  <!-- INVENTORY -->
+  <div id="inv"></div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const CATS={food:{label:'מזון ומשקאות',emoji:'🟠',color:'var(--food)'},clean:{label:'ניקיון',emoji:'🔵',color:'var(--clean)'},hygiene:{label:'טיפוח',emoji:'🟣',color:'var(--hygiene)'},other:{label:'אחר',emoji:'⚫',color:'var(--other)'}};
+let inv=JSON.parse(localStorage.getItem('hom_inv')||'[]');
+let filt='all',lastCode=null,scanning=false;
+
+function save(){localStorage.setItem('hom_inv',JSON.stringify(inv))}
+
+// CAMERA
+function startCam(){
+  document.getElementById('camera-wrap').classList.add('active');
+  Quagga.init({
+    inputStream:{type:'LiveStream',target:document.getElementById('interactive'),constraints:{facingMode:'environment',width:640,height:480}},
+    decoder:{readers:['ean_reader','ean_8_reader','upc_reader','code_128_reader']},
+    locate:true
+  },err=>{
+    if(err){showToast('❌ לא ניתן לגשת למצלמה');stopCam();return}
+    scanning=true;Quagga.start();
+  });
+  Quagga.onDetected(r=>{
+    const code=r.codeResult.code;
+    if(code===lastCode)return;
+    lastCode=code;stopCam();lookup(code);
+  });
+}
+
+function stopCam(){
+  if(scanning){try{Quagga.stop()}catch(e){}scanning=false}
+  document.getElementById('camera-wrap').classList.remove('active');
+}
+
+async function lookup(code){
+  showStatus('loading',`🔍 מחפש ברקוד ${code}...`);
+  cancelPreview();
+  try{
+    const r=await fetch(`https://world.openfoodfacts.org/api/v0/product/${code}.json`);
+    const d=await r.json();
+    if(d.status===1&&d.product){
+      const p=d.product;
+      const name=p.product_name_he||p.product_name||p.product_name_en||'';
+      const exp=p.expiration_date?parseExp(p.expiration_date):'';
+      showStatus('success',`✅ נמצא: ${name||'מוצר'}`);
+      fillPreview(name,p.brands||'','food',exp,code);
+    } else {
+      showStatus('warn','⚠️ לא נמצא — הזן ידנית');
+      fillPreview('','','food','',code);
+    }
+  }catch(e){
+    showStatus('error','❌ שגיאת חיבור — הזן ידנית');
+    fillPreview('','','food','',code);
+  }
+}
+
+function parseExp(raw){
+  raw=raw.trim();let m;
+  if((m=raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)))return`${m[3]}-${m[2]}-${m[1]}`;
+  if((m=raw.match(/^(\d{2})\/(\d{4})$/)))return`${m[2]}-${m[1]}-01`;
+  if((m=raw.match(/^(\d{4})-(\d{2})-(\d{2})$/)))return raw;
+  return'';
+}
+
+function fillPreview(name,brand,cat,exp,bar){
+  document.getElementById('p-name').value=name;
+  document.getElementById('p-brand').value=brand;
+  document.getElementById('p-cat').value=cat;
+  document.getElementById('p-exp').value=exp;
+  document.getElementById('p-bar').value=bar;
+  document.getElementById('p-qty').value=1;
+  document.getElementById('preview').classList.add('show');
+  document.getElementById('p-name').focus();
+}
+
+function cancelPreview(){
+  document.getElementById('preview').classList.remove('show');
+  hideStatus();lastCode=null;
+}
+
+function showStatus(type,txt){
+  const el=document.getElementById('status');
+  el.className='status show '+type;
+  document.getElementById('status-txt').textContent=txt;
+  document.getElementById('spinner').style.display=type==='loading'?'block':'none';
+}
+function hideStatus(){document.getElementById('status').className='status'}
+
+// ADD
+function addProduct(){
+  const name=document.getElementById('p-name').value.trim();
+  if(!name){showToast('⚠️ נא להזין שם');return}
+  const qty=parseInt(document.getElementById('p-qty').value)||1;
+  const bar=document.getElementById('p-bar').value.trim();
+  if(bar){const ex=inv.find(i=>i.barcode===bar);if(ex){ex.qty+=qty;save();render();cancelPreview();showToast(`🔄 עודכן: ${ex.name}`);return}}
+  inv.push({id:Date.now(),name,brand:document.getElementById('p-brand').value.trim(),cat:document.getElementById('p-cat').value,qty,expiry:document.getElementById('p-exp').value,barcode:bar,added:new Date().toISOString().split('T')[0]});
+  save();render();cancelPreview();hideStatus();showToast(`✅ נוסף: ${name}`);
+}
+
+function toggleManual(){document.getElementById('manual').classList.toggle('show')}
+
+function addManual(){
+  const name=document.getElementById('m-name').value.trim();
+  if(!name){showToast('⚠️ נא להזין שם');return}
+  inv.push({id:Date.now(),name,brand:document.getElementById('m-brand').value.trim(),cat:document.getElementById('m-cat').value,qty:parseInt(document.getElementById('m-qty').value)||1,expiry:document.getElementById('m-exp').value,barcode:'',added:new Date().toISOString().split('T')[0]});
+  save();render();
+  ['m-name','m-brand','m-exp'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('m-qty').value=1;
+  toggleManual();showToast('✅ נוסף!');
+}
+
+function setFilter(f,btn){
+  filt=f;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');render();
+}
+
+function expStatus(exp){
+  if(!exp)return null;
+  const today=new Date();today.setHours(0,0,0,0);
+  const d=new Date(exp);
+  const diff=Math.round((d-today)/86400000);
+  const lbl=exp.split('-').reverse().join('/');
+  if(diff<0)return{cls:'exp-danger',txt:'⚠️ פג תוקף'};
+  if(diff<=7)return{cls:'exp-danger',txt:`🔴 ${lbl}`};
+  if(diff<=30)return{cls:'exp-warn',txt:`🟡 ${lbl}`};
+  return{cls:'exp-ok',txt:`🟢 ${lbl}`};
+}
+
+function render(){
+  const search=document.getElementById('search').value.toLowerCase();
+  const today=new Date();today.setHours(0,0,0,0);
+  document.getElementById('s-items').textContent=inv.length;
+  document.getElementById('s-qty').textContent=inv.reduce((s,i)=>s+i.qty,0);
+  const expiring=inv.filter(i=>{if(!i.expiry)return false;const diff=(new Date(i.expiry)-today)/86400000;return diff<=30;});
+  document.getElementById('s-exp').textContent=expiring.length;
+
+  // alerts
+  const expired=inv.filter(i=>i.expiry&&new Date(i.expiry)<today);
+  const alertEl=document.getElementById('alerts');
+  alertEl.innerHTML=expired.length?`<div class="alert">⚠️ <strong>${expired.length} מוצרים פג תוקפם:</strong> ${expired.map(i=>i.name).join(', ')}</div>`:'';
+
+  const items=inv.filter(i=>{
+    if(filt!=='all'&&i.cat!==filt)return false;
+    if(search&&!i.name.toLowerCase().includes(search)&&!(i.brand||'').toLowerCase().includes(search))return false;
+    return true;
+  });
+
+  const el=document.getElementById('inv');
+  if(!items.length){el.innerHTML=`<div class="empty"><div class="empty-icon">📭</div><div class="empty-title">המלאי ריק</div><div>לחץ על "סרוק ברקוד" להוספת מוצרים</div></div>`;return}
+
+  const groups={};
+  items.forEach(i=>{if(!groups[i.cat])groups[i.cat]=[];groups[i.cat].push(i)});
+
+  el.innerHTML=['food','clean','hygiene','other'].filter(c=>groups[c]).map(cat=>{
+    const info=CATS[cat];
+    return`<div class="cat-section">
+      <div class="cat-header" style="border-top:2px solid ${info.color}">
+        <div class="cat-dot" style="background:${info.color}"></div>
+        <div class="cat-name" style="color:${info.color}">${info.emoji} ${info.label}</div>
+        <div class="cat-count">${groups[cat].length}</div>
+      </div>
+      <table>
+        <thead><tr><th>מוצר</th><th>כמות</th><th>תוקף</th><th></th></tr></thead>
+        <tbody>${groups[cat].map(item=>{
+          const exp=expStatus(item.expiry);
+          return`<tr>
+            <td><div class="prod-name">${esc(item.name)}</div>${item.brand?`<div class="prod-brand">${esc(item.brand)}</div>`:''}</td>
+            <td><div class="qty-ctrl">
+              <button class="qty-btn" onclick="chQty(${item.id},-1)">−</button>
+              <span class="qty-num">${item.qty}</span>
+              <button class="qty-btn" onclick="chQty(${item.id},1)">+</button>
+            </div></td>
+            <td>${exp?`<span class="exp ${exp.cls}">${exp.txt}</span>`:'<span class="exp-none">—</span>'}</td>
+            <td><button class="del-btn" onclick="del(${item.id})">🗑</button></td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table>
+    </div>`;
+  }).join('');
+}
+
+function chQty(id,d){
+  const item=inv.find(i=>i.id===id);if(!item)return;
+  item.qty=Math.max(0,item.qty+d);
+  if(item.qty===0){if(!confirm(`להסיר את "${item.name}"?`)){item.qty=1;}else{inv=inv.filter(i=>i.id!==id);}}
+  save();render();
+}
+
+function del(id){
+  const item=inv.find(i=>i.id===id);if(!item)return;
+  if(!confirm(`למחוק את "${item.name}"?`))return;
+  inv=inv.filter(i=>i.id!==id);save();render();showToast('🗑 נמחק');
+}
+
+function exportCSV(){
+  if(!inv.length){showToast('המלאי ריק');return}
+  const h=['שם','מותג','קטגוריה','כמות','תוקף','ברקוד'];
+  const rows=inv.map(i=>[i.name,i.brand,CATS[i.cat]?.label||i.cat,i.qty,i.expiry||'',i.barcode||'']);
+  const csv='\uFEFF'+[h,...rows].map(r=>r.map(v=>`"${v}"`).join(',')).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download='מלאי.csv';a.click();
+  showToast('📤 יוצא!');
+}
+
+function esc(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+
+let toastTimer;
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+render();
+</script>
+</body>
+</html>
